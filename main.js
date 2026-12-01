@@ -786,10 +786,11 @@ function showChatPlaceholder(message) {
 
 function subscribeToChat() {
   if (!firebase || !currentUser) {
-    showChatPlaceholder("Sign in to load messages.");
+    showChatPlaceholder(firebase ? "Sign in with Google to view messages." : "Add Firebase configuration to enable chats.");
     return;
   }
   clearChatSubscription();
+  showChatPlaceholder("Connecting to class chat…");
   const { collection, limit, onSnapshot, orderBy, query } = firebase;
   const userId = currentUser.uid;
   const subscribedChat = { ...activeChat };
@@ -806,7 +807,10 @@ function subscribeToChat() {
     },
     (error) => {
       showNotice(`Could not load messages: ${error.message}`, "error");
-      showChatPlaceholder("Messages could not be loaded. Check Firebase setup and Firestore rules.");
+      const message = error.code === "permission-denied"
+        ? "Firestore denied access. Check that the signed-in user can read this chat and that the current Firestore rules are published."
+        : `Messages could not be loaded: ${error.message}`;
+      showChatPlaceholder(message);
     },
   );
 }
@@ -1015,6 +1019,7 @@ async function onAuthChange(user) {
   messageInput.disabled = false;
   messageForm.querySelector("button").disabled = false;
   $("#chat-status").textContent = "Choose All Chat or a classmate to message.";
+  subscribeToChat();
   try {
     await firebase.setDoc(firebase.doc(firebase.db, "users", user.uid), {
       uid: user.uid,
@@ -1034,7 +1039,6 @@ async function onAuthChange(user) {
     watchMembers();
     renderChapters();
     updateDashboard();
-    if (activeChat.type === "all") subscribeToChat();
   } catch (error) {
     if (currentUser?.uid !== user.uid) return;
     showStatus(`Signed in, but profile setup failed: ${error.message}`, "error");
