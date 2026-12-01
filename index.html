@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#04112c">
+    <meta name="description" content="A shared Class 12, JEE Main and JEE Advanced study space with chapter checklists, group chat, private messages and a study timer.">
+    <title>Study Circle — Class chat &amp; study</title>
+    <link rel="icon" type="image/png" href="a2ef7af3-2fc7-4570-881e-83c6e9ab514e.png">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <section id="auth-gate" class="auth-gate" aria-labelledby="auth-gate-title">
+      <div class="auth-card">
+        <img class="auth-logo" src="a2ef7af3-2fc7-4570-881e-83c6e9ab514e.png" alt="Study Circle">
+        <p class="eyebrow">YOUR CLASS · YOUR STUDY CIRCLE</p>
+        <h1 id="auth-gate-title">Study better, together.</h1>
+        <p class="auth-intro">Sign in with Google to join your classmates, track chapters, and use your study timer.</p>
+        <button id="google-signin-gate" class="button button-primary auth-google-button" type="button">
+          <span class="google-mark" aria-hidden="true">G</span>
+          Continue with Google
+        </button>
+        <p id="auth-gate-status" class="auth-gate-status" role="status" aria-live="polite">Checking sign-in setup…</p>
+      </div>
+    </section>
+    <div id="app-shell" hidden>
+    <header class="site-header">
+      <a class="site-brand" href="#" aria-label="Study Circle home">
+        <img class="site-brand-logo" src="a2ef7af3-2fc7-4570-881e-83c6e9ab514e.png" alt="">
+        <span class="site-brand-copy"><strong>Study Circle</strong><small>CLASS 12 · JEE STUDY GROUP</small></span>
+      </a>
+      <div class="account-area">
+        <div class="account-identity">
+          <span id="account-name" class="account-name">Not signed in</span>
+          <span id="auth-status" class="auth-status" role="status" aria-live="polite">Checking sign-in setup…</span>
+        </div>
+        <button id="google-signin" class="button button-primary" type="button"><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button>
+        <button id="sign-out" class="button button-secondary" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+
+    <main class="site-main">
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-tab is-active" type="button" data-view="chats" aria-current="page"><span aria-hidden="true">◉</span> Chats</button>
+        <button class="nav-tab" type="button" data-view="study" aria-current="false"><span aria-hidden="true">☑</span> Chapter tracker</button>
+        <button class="nav-tab" type="button" data-view="dashboard" aria-current="false"><span aria-hidden="true">▦</span> Overview</button>
+        <button class="nav-tab" type="button" data-view="ledger" aria-current="false"><span aria-hidden="true">◷</span> Study Ledger</button>
+        <button class="nav-tab setup-tab" type="button" data-view="setup" aria-current="false"><span aria-hidden="true">⚙</span> Firebase setup</button>
+      </nav>
+
+      <section id="dashboard-view" class="app-view" hidden>
+        <div class="dashboard-grid">
+          <article class="welcome-card">
+            <p class="eyebrow">YOUR NEXT STEP</p>
+            <h2>Make today count.</h2>
+            <p>Choose an exam track, mark what you’ve practised, and keep your class in the loop.</p>
+            <button class="button button-primary" type="button" data-open-view="study">Open chapter tracker</button>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">CHAPTER CHECKS</span>
+            <strong id="dashboard-check-count">0</strong>
+            <span id="dashboard-track-label" class="stat-caption">Across all tracks</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">CLASSMATES</span>
+            <strong id="dashboard-member-count">—</strong>
+            <span class="stat-caption">Signed-in members</span>
+          </article>
+        </div>
+        <div class="panel dashboard-shortcuts">
+          <div>
+            <p class="eyebrow">KEEP MOVING</p>
+            <h2>One shared space for studying and support.</h2>
+          </div>
+          <div class="shortcut-actions">
+            <button class="button button-secondary" type="button" data-open-view="chats">Go to All Chat</button>
+            <button class="button button-secondary" type="button" data-open-view="ledger">Open study timer</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="study-view" class="app-view" hidden>
+        <div class="view-heading">
+          <div>
+            <p class="eyebrow">CHAPTER BY CHAPTER</p>
+            <h2>Study tracker</h2>
+            <p class="muted-copy">Your checkmarks are private to your account when Firebase is configured.</p>
+          </div>
+          <strong id="study-progress-label" class="progress-label">0 complete</strong>
+        </div>
+        <div class="filter-row">
+          <label>Exam
+            <select id="track-select">
+              <option value="board">Boards · Class 12</option>
+              <option value="mains">JEE Main</option>
+              <option value="advanced">JEE Advanced</option>
+            </select>
+          </label>
+          <label>Subject
+            <select id="subject-select"></select>
+          </label>
+          <label class="search-label">Find a chapter
+            <input id="chapter-search" type="search" placeholder="Search chapters…" autocomplete="off">
+          </label>
+        </div>
+        <div id="syllabus-list" class="syllabus-list" aria-live="polite"></div>
+      </section>
+
+      <section id="chats-view" class="app-view">
+        <div class="chat-layout">
+          <aside class="chat-sidebar" aria-label="Chat list">
+            <div class="chat-sidebar-heading">
+              <div><h1>Chats</h1><p id="chat-status">Sign in to chat with your classmates.</p></div>
+              <span class="sidebar-heading-icon" aria-hidden="true">✎</span>
+            </div>
+            <label class="chat-search">
+              <span aria-hidden="true">⌕</span>
+              <span class="sr-only">Search classmates</span>
+              <input id="chat-search" type="search" placeholder="Search or start a new chat" autocomplete="off">
+            </label>
+            <button id="all-chat-button" class="chat-list-item is-selected" type="button">
+              <span class="chat-avatar all-avatar" aria-hidden="true">SC</span>
+              <span class="chat-list-copy"><strong>All Chat</strong><small>Class 12 · JEE study group</small></span>
+            </button>
+            <h2 class="sidebar-heading">CLASSMATES <span id="classmate-count"></span></h2>
+            <div id="member-list" class="member-list">
+              <p class="empty-copy">Sign in to see classmates.</p>
+            </div>
+            <div class="chat-sidebar-footer"><span class="online-dot"></span> Your class, learning together</div>
+          </aside>
+          <section class="chat-panel" aria-label="Messages">
+            <div class="chat-heading">
+              <span id="active-chat-avatar" class="chat-avatar all-avatar" aria-hidden="true">SC</span>
+              <div class="chat-heading-copy"><h3 id="active-chat-title">All Chat</h3><span id="active-chat-subtitle">Class 12 · JEE study group</span></div>
+              <button class="chat-heading-action" type="button" data-open-view="study" aria-label="Open chapter tracker" title="Open chapter tracker">☑</button>
+            </div>
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <p class="empty-copy">Sign in to load messages.</p>
+            </div>
+            <form id="message-form" class="message-form">
+              <button class="composer-action" type="button" data-open-view="study" aria-label="Open study checklist" title="Study checklist">＋</button>
+              <label class="sr-only" for="message-input">Write a message</label>
+              <input id="message-input" type="text" maxlength="2000" placeholder="Message your class" autocomplete="off" disabled>
+              <button class="send-button" type="submit" aria-label="Send message" title="Send message" disabled>➤</button>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="setup-view" class="app-view setup-view" hidden>
+        <div class="setup-heading">
+          <div><p class="eyebrow">ONE-TIME SETUP</p><h1>Connect Firebase &amp; Google sign-in</h1><p>Follow these steps in your own Firebase account. Your web config is public app configuration; never put a service-account key in this website.</p></div>
+          <a class="button button-primary setup-console-link" href="https://console.firebase.google.com/" target="_blank" rel="noreferrer">Open Firebase Console <span aria-hidden="true">↗</span></a>
+        </div>
+        <ol class="setup-steps">
+          <li><span class="setup-step-number">1</span><div><h2>Create a Firebase project and web app</h2><p>In Firebase Console, create a project, add a <strong>Web app</strong> (the <code>&lt;/&gt;</code> icon), and register <strong>Study Circle</strong>. Copy the web app configuration shown at the end.</p></div></li>
+          <li><span class="setup-step-number">2</span><div><h2>Turn on Google sign-in</h2><p>Open <strong>Build → Authentication → Get started → Sign-in method → Google</strong>. Enable Google, choose a support email, and save.</p></div></li>
+          <li><span class="setup-step-number">3</span><div><h2>Allow your website's domain</h2><p>In <strong>Authentication → Settings → Authorized domains</strong>, add your GitHub Pages host, such as <code>yourname.github.io</code>. Add <code>localhost</code> if testing locally.</p></div></li>
+          <li><span class="setup-step-number">4</span><div><h2>Create Firestore and publish the rules</h2><p>Open <strong>Build → Firestore Database → Create database</strong>, then run these commands from this project folder in a terminal. Select the Firebase project you created when asked:</p><p><code>npm install -g firebase-tools</code> · <code>firebase login</code> · <code>firebase use --add</code> · <code>firebase deploy --only firestore:rules</code></p></div></li>
+          <li><span class="setup-step-number">5</span><div><h2>Add the web config to this site</h2><p>Open <code>firebase-config.js</code> and replace the <code>YOUR_…</code> values with the config from your Firebase Web app. Save, publish the folder on GitHub Pages, then reload this page and press <strong>Continue with Google</strong>.</p></div></li>
+        </ol>
+        <div class="setup-note"><strong>Keep the class private:</strong> registration is open, so anyone with the website link and a Google account can join. Share the link only with classmates. The Firestore rules keep private chats and study records restricted to their owners/participants.</div>
+        <p class="setup-help">Need a hand? Once you have the Firebase web app config, you can paste the values into <code>firebase-config.js</code>. Do not share passwords, private keys, or service-account JSON.</p>
+      </section>
+
+      <section id="ledger-view" class="app-view" hidden>
+        <div class="shell ledger-shell">
+          <header class="topbar">
+            <a class="brand" href="#" aria-label="Study Ledger home">
+              <img class="brand-logo" src="a2ef7af3-2fc7-4570-881e-83c6e9ab514e.png" alt="">
+              <span>Study Ledger</span>
+            </a>
+            <div class="topbar-actions">
+              <span class="local-note"><span class="status-dot"></span> Saved in this browser</span>
+              <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+                <span class="theme-icon" aria-hidden="true">☀</span>
+                <span class="theme-label">Light</span>
+              </button>
+            </div>
+          </header>
+          <section class="hero" aria-labelledby="page-title">
+            <div>
+              <p class="eyebrow">YOUR PERSONAL STUDY SPACE</p>
+              <h2 id="page-title">Make time for what matters.</h2>
+              <p class="hero-copy">One task at a time. Every pause, resume, and focused minute gets recorded.</p>
+            </div>
+            <div class="today-card">
+              <span class="today-label">TODAY'S FOCUS</span>
+              <strong id="today-total">00:00:00</strong>
+              <span id="today-date" class="today-date"></span>
+            </div>
+          </section>
+          <section class="panel new-task-panel" aria-labelledby="new-task-title">
+            <div class="section-heading"><div><p class="eyebrow">READY WHEN YOU ARE</p><h2 id="new-task-title">Add a task</h2></div></div>
+            <form id="task-form" class="task-form">
+              <label class="sr-only" for="task-name">Task name</label>
+              <input id="task-name" name="task" type="text" maxlength="120" placeholder="What are you working on?" autocomplete="off" required>
+              <label class="sr-only" for="task-exam">Exam</label>
+              <select id="task-exam" name="exam" required>
+                <option value="general">General</option>
+                <option value="board">Boards · Class 12</option>
+                <option value="mains">JEE Main</option>
+                <option value="advanced">JEE Advanced</option>
+              </select>
+              <label class="sr-only" for="task-subject">Subject</label>
+              <select id="task-subject" name="subject" required>
+                <option value="">Choose subject</option>
+              </select>
+              <input id="task-subject-custom" type="text" maxlength="60" placeholder="Type a subject" autocomplete="off" hidden>
+              <label class="sr-only" for="task-chapter">Chapter</label>
+              <select id="task-chapter" name="chapter" required>
+                <option value="">Choose chapter</option>
+              </select>
+              <input id="task-chapter-custom" type="text" maxlength="120" placeholder="Type a chapter name" autocomplete="off" hidden>
+              <button class="button button-primary" type="submit"><span aria-hidden="true">＋</span> Add task</button>
+            </form>
+            <p class="helper-text">Choose an exam, subject, and chapter to link this timer to the chapter tracker. Starting another task automatically pauses the current timer.</p>
+          </section>
+          <section class="panel log-panel" aria-labelledby="log-title">
+            <div class="section-heading log-heading">
+              <div><p class="eyebrow">YOUR RECORD</p><h2 id="log-title">Task log <span id="task-count" class="count-badge">0</span></h2></div>
+              <div class="table-actions">
+                <button id="import-button" class="button button-secondary" type="button">Import CSV</button>
+                <input id="csv-file" class="sr-only" type="file" accept=".csv,text/csv">
+                <button id="export-button" class="button button-secondary" type="button">Export CSV</button>
+                <button id="reset-button" class="button button-quiet" type="button">Reset table</button>
+              </div>
+            </div>
+            <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr>
+                  <th scope="col">Task</th><th scope="col">Exam</th><th scope="col">Subject</th><th scope="col">Chapter</th><th scope="col">Date</th>
+                  <th scope="col">Started</th><th scope="col">Ended</th><th scope="col">Focused time</th>
+                  <th scope="col">Status</th><th scope="col"><span class="sr-only">Timer actions</span></th>
+                </tr></thead>
+                <tbody id="task-rows"></tbody>
+              </table>
+              <div id="empty-state" class="empty-state">
+                <span class="empty-icon" aria-hidden="true">◷</span>
+                <strong>Your next good session starts here.</strong>
+                <span>Add a task above, then press start when you're ready.</span>
+              </div>
+            </div>
+            <p class="table-footnote">All times use your device's local time. Pause and resume timestamps are included in each task's event details and CSV export.</p>
+          </section>
+          <section class="summary-section" aria-labelledby="summary-title">
+            <div class="summary-header"><div><p class="eyebrow">A LITTLE LOOK BACK</p><h2 id="summary-title">Study summary</h2></div><button id="copy-summary-button" class="button button-secondary" type="button">Copy summary</button></div>
+            <pre id="summary-output" class="summary-output"></pre>
+          </section>
+          <footer class="footer">
+            <span>Study Ledger records are saved in this browser on this device.</span>
+            <span>Export a CSV to back up or move your log.</span>
+          </footer>
+        </div>
+      </section>
+      <div id="app-notice" class="app-notice" role="status" aria-live="polite" hidden></div>
+    </main>
+    <footer class="site-footer">Study Circle · Chapter progress is personal; chats are visible to their participants.</footer>
+    </div>
+  </body>
+</html>

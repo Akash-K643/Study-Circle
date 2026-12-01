@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function validMessage() {
+      return request.resource.data.keys().hasOnly([
+          'senderId', 'senderName', 'text', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'senderId', 'senderName', 'text', 'createdAt'
+        ])
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.senderName.size() <= 80
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+          == request.resource.data.senderName;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update: if isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'photoURL', 'lastSeen'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.photoURL is string
+        && request.resource.data.photoURL.size() <= 2048
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if false;
+
+      match /progress/{trackId} {
+        function validTrack() {
+          return trackId in ['board', 'mains', 'advanced'];
+        }
+
+        allow read: if isOwner(userId) && validTrack();
+        allow create, update: if isOwner(userId)
+          && validTrack()
+          && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
+          && request.resource.data.items is map
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && validTrack();
+      }
+
+      match /ledger/{recordId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && recordId == 'data'
+          && request.resource.data.keys().hasOnly(['tasks', 'subjects', 'updatedAt'])
+          && request.resource.data.tasks is list
+          && request.resource.data.subjects is list
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(userId) && recordId == 'data';
+      }
+    }
+
+    match /allChat/{messageId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && validMessage();
+      allow update, delete: if false;
+    }
+
+    match /privateChats/{roomId} {
+      allow get, list: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['memberIds', 'type'])
+        && request.resource.data.memberIds is list
+        && request.resource.data.memberIds.size() == 2
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.type == 'private';
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.memberIds
+        && request.resource.data.keys().hasOnly(['memberIds', 'type'])
+        && request.resource.data.memberIds == resource.data.memberIds
+        && request.resource.data.type == resource.data.type;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function isMember() {
+          return signedIn()
+            && request.auth.uid in get(/databases/$(database)/documents/privateChats/$(roomId)).data.memberIds;
+        }
+
+        allow read: if isMember();
+        allow create: if isMember() && validMessage();
+        allow update, delete: if false;
+      }
+    }
+  }
+}
