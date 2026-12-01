@@ -27,6 +27,7 @@ const memberList = $("#member-list");
 const chatSearch = $("#chat-search");
 const chatMessages = $("#chat-messages");
 const messageForm = $("#message-form");
+const sendButton = messageForm.querySelector('button[type="submit"]');
 const messageInput = $("#message-input");
 const allChatButton = $("#all-chat-button");
 const dashboardCheckCount = $("#dashboard-check-count");
@@ -50,6 +51,7 @@ let unsubscribeProgress = [];
 let unsubscribeViewedTracker = [];
 let progress = Object.fromEntries(TRACKS.map(({ id }) => [id, readLocalProgress(id, "guest")]));
 let members = [];
+let memberListError = "";
 let noticeTimer;
 let ledgerSaveQueue = Promise.resolve();
 
@@ -701,7 +703,7 @@ function renderMembers() {
     empty.className = "empty-copy";
     empty.textContent = search
       ? "No classmates match your search."
-      : "No other classmates have signed up yet.";
+      : memberListError || "No other classmates have signed up yet.";
     memberList.append(empty);
     return;
   }
@@ -863,7 +865,7 @@ async function sendMessage(event) {
   const senderId = currentUser.uid;
   const sendingChat = { ...activeChat };
   messageInput.disabled = true;
-  messageForm.querySelector("button").disabled = true;
+  sendButton.disabled = true;
   try {
     const collectionPath = sendingChat.type === "all"
       ? ["allChat"]
@@ -886,7 +888,7 @@ async function sendMessage(event) {
   } finally {
     if (currentUser?.uid === senderId) {
       messageInput.disabled = false;
-      messageForm.querySelector("button").disabled = false;
+      sendButton.disabled = false;
       messageInput.focus();
     }
   }
@@ -896,17 +898,26 @@ function watchMembers() {
   if (!firebase || !currentUser) return;
   const userId = currentUser.uid;
   if (unsubscribeUsers) unsubscribeUsers();
+  memberListError = "";
   const users = firebase.collection(firebase.db, "users");
   unsubscribeUsers = firebase.onSnapshot(
     firebase.query(users, firebase.orderBy("displayName")),
     (snapshot) => {
       if (currentUser?.uid !== userId) return;
       members = snapshot.docs.map((entry) => ({ uid: entry.id, ...entry.data() }));
+      memberListError = "";
       renderMembers();
       renderTrackerOwnerOptions();
       updateDashboard();
     },
-    (error) => showNotice(`Could not load the member list: ${error.message}`, "error"),
+    (error) => {
+      if (currentUser?.uid !== userId) return;
+      memberListError = error.code === "permission-denied"
+        ? "Firestore denied access to classmates. Publish the current firestore.rules to your Firebase project."
+        : `Could not load classmates: ${error.message}`;
+      renderMembers();
+      showNotice(`Could not load the member list: ${error.message}`, "error");
+    },
   );
 }
 
@@ -983,6 +994,7 @@ async function onAuthChange(user) {
   if (unsubscribeUsers) unsubscribeUsers();
   unsubscribeUsers = null;
   members = [];
+  memberListError = "";
   activeChat = { type: "all" };
   allChatButton.classList.add("is-selected");
   updateActiveChatHeader("All Chat", "Class 12 · JEE study group", { displayName: "#" });
@@ -995,7 +1007,7 @@ async function onAuthChange(user) {
     signInButton.hidden = !firebase;
     signOutButton.hidden = true;
     messageInput.disabled = true;
-    messageForm.querySelector("button").disabled = true;
+    sendButton.disabled = true;
     $("#chat-status").textContent = firebase ? "Sign in to chat with your classmates." : "Firebase setup is needed for chat.";
     if (firebase && previousUser) {
       dispatchLedgerUser({ uid: null });
@@ -1017,9 +1029,10 @@ async function onAuthChange(user) {
   signInButton.hidden = true;
   signOutButton.hidden = false;
   messageInput.disabled = false;
-  messageForm.querySelector("button").disabled = false;
+  sendButton.disabled = false;
   $("#chat-status").textContent = "Choose All Chat or a classmate to message.";
   subscribeToChat();
+  watchMembers();
   try {
     await firebase.setDoc(firebase.doc(firebase.db, "users", user.uid), {
       uid: user.uid,
@@ -1036,13 +1049,16 @@ async function onAuthChange(user) {
     });
     startProgressSync();
     renderTrackerOwnerOptions();
-    watchMembers();
     renderChapters();
     updateDashboard();
   } catch (error) {
     if (currentUser?.uid !== user.uid) return;
-    showStatus(`Signed in, but profile setup failed: ${error.message}`, "error");
-    showNotice(`Could not prepare your profile: ${error.message}`, "error");
+    if (error.code === "permission-denied" && members.length === 0) {
+      memberListError = "Firestore denied access to account data. Publish the current firestore.rules and reload.";
+      renderMembers();
+    }
+    showStatus(`Signed in, but Firebase data setup failed: ${error.message}`, "error");
+    showNotice(`Could not finish setting up your account: ${error.message}`, "error");
   }
 }
 
