@@ -4,9 +4,9 @@ A static, mobile-friendly study space for Class 12 Boards, JEE Main and JEE Adva
 
 ## What is included
 
-- **Chapter tracker:** Board chapters for Physics, Chemistry, Mathematics, and Computer Science; JEE chapters for Physics, Chemistry, and Mathematics. JEE chapter cards show the class level and whether the topic is shared by Main and Advanced. Checkmarks are saved per account.
+- **Chapter tracker:** Board chapters for Physics, Chemistry, Mathematics, and Computer Science; JEE chapters for Physics, Chemistry, and Mathematics. JEE chapter cards show the class level and whether the topic is shared by Main and Advanced. Signed-in users can choose their own tracker or view another member's checkmarks and linked task summaries; other members' trackers are read-only.
 - **Chats:** An All Chat for every signed-in member and one-to-one chats. New Google display names appear in the member list automatically.
-- **Study Ledger:** The existing task timer, pause/resume history, subject summaries, CSV import/export, and reset flow. New tasks can be linked to an exam, subject, and chapter; they appear under that chapter in the tracker, where Start/Resume, Pause, and Finish control the same Ledger task. Exam and chapter links are included in CSV exports, while older CSV exports remain importable. Ledger data is namespaced per signed-in account in this browser and synced to that account's Firestore record. Existing Study Ledger local data is copied into the first signed-in account on that browser; CSV remains available for backup and transfer.
+- **Study Ledger:** The existing task timer, pause/resume history, subject summaries, CSV import/export, and reset flow. New tasks can be linked to an exam, subject, and chapter; they appear under that chapter in the tracker, where Start/Resume, Pause, and Finish control the same Ledger task. Exam and chapter links are included in CSV exports, while older CSV exports remain importable. Full Ledger records and timer history are private to each owner and synced to that account's Firestore record. The tracker publishes only linked task name, exam, subject, chapter, timer status, and focused duration to signed-in members. Unlinked tasks, exact dates/times, and event history are not shared. Resetting the Ledger clears its records and linked summaries without changing chapter checkmarks.
 - **Open registration:** Anyone with the site URL and a Google account can sign up. Members can see other signed-in members' display names and profile photos.
 
 The JEE lists cover Classes 11 and 12 because both are part of the entrance-exam syllabi. Board lists are Class 12. The tracker is a preparation checklist, not a substitute for the full exam notifications or school-specific syllabus.
@@ -29,12 +29,12 @@ GitHub Pages serves only static files. Firebase supplies Authentication and Fire
    firebase deploy --only firestore:rules
    ```
 
-   When prompted by `firebase use --add`, select the project you created above. `firebase.json` maps the rules file. Do not use permissive test rules; these rules limit study data to its owner and private chat messages to their two participants.
+   When prompted by `firebase use --add`, select the project you created above. `firebase.json` maps the rules file. Do not use permissive test rules; these rules allow signed-in members to read chapter progress and limited linked-task summaries, while full Ledger records are owner-only and private chat messages are limited to their two participants.
 7. Publish the folder with GitHub Pages, then open its HTTPS URL and press **Continue with Google**. The first successful sign-in creates your profile; classmates who sign up will appear in the sidebar automatically.
 
 If sign-in reports `auth/unauthorized-domain`, add the exact host from the browser address bar to **Authorized domains** and try again. If chat or syncing reports `permission-denied`, confirm that Firestore rules were deployed to the same project ID as `firebase-config.js`.
 
-This app deliberately has open registration, not a friend-only allowlist. Firebase rules permit any authenticated Google user who can reach the site to join. Share the URL only with the intended class if that is the desired audience. All Chat is readable by signed-in members; private chat history is readable only by its participants. Messages cannot be edited or deleted from this version.
+This app deliberately has open registration, not a friend-only allowlist. Firebase rules permit any authenticated Google user who can reach the site to join. Every signed-in member can view the chapter checkmarks and linked task summaries of every other member, so share the URL only with the intended class. Full Study Ledger records remain visible only to their owner. All Chat is readable by signed-in members; private chat history is readable only by its participants. Messages cannot be edited or deleted from this version.
 
 ## Publish with GitHub Pages
 

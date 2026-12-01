@@ -86,11 +86,14 @@
           <div>
             <p class="eyebrow">CHAPTER BY CHAPTER</p>
             <h2>Study tracker</h2>
-            <p class="muted-copy">Your checkmarks are private to your account when Firebase is configured.</p>
+            <p class="muted-copy">Your tracker is editable; classmates’ chapter checks and linked tasks are read-only.</p>
           </div>
           <strong id="study-progress-label" class="progress-label">0 complete</strong>
         </div>
         <div class="filter-row">
+          <label>View tracker
+            <select id="tracker-owner-select" aria-label="Choose whose chapter tracker to view"></select>
+          </label>
           <label>Exam
             <select id="track-select">
               <option value="board">Boards · Class 12</option>
@@ -105,6 +108,7 @@
             <input id="chapter-search" type="search" placeholder="Search chapters…" autocomplete="off">
           </label>
         </div>
+        <p id="tracker-view-status" class="muted-copy tracker-view-status" role="status" aria-live="polite" hidden></p>
         <div id="syllabus-list" class="syllabus-list" aria-live="polite"></div>
       </section>
 

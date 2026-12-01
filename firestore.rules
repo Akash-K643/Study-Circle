@@ -48,7 +48,7 @@ service cloud.firestore {
           return trackId in ['board', 'mains', 'advanced'];
         }
 
-        allow read: if isOwner(userId) && validTrack();
+        allow read: if signedIn() && validTrack();
         allow create, update: if isOwner(userId)
           && validTrack()
           && request.resource.data.keys().hasOnly(['items', 'updatedAt'])
@@ -66,6 +66,43 @@ service cloud.firestore {
           && request.resource.data.subjects is list
           && request.resource.data.updatedAt == request.time;
         allow delete: if isOwner(userId) && recordId == 'data';
+      }
+
+      match /sharedTracker/{taskId} {
+        function validTaskSummary() {
+          return request.resource.data.keys().hasOnly([
+              'id', 'name', 'subject', 'examTrack', 'chapterId',
+              'chapterName', 'status', 'elapsedMs'
+            ])
+            && request.resource.data.keys().hasAll([
+              'id', 'name', 'subject', 'examTrack', 'chapterId',
+              'chapterName', 'status', 'elapsedMs'
+            ])
+            && request.resource.data.id is string
+            && request.resource.data.id.size() > 0
+            && request.resource.data.id.size() <= 1024
+            && request.resource.data.name is string
+            && request.resource.data.name.size() > 0
+            && request.resource.data.name.size() <= 120
+            && request.resource.data.subject is string
+            && request.resource.data.subject.size() > 0
+            && request.resource.data.subject.size() <= 60
+            && request.resource.data.examTrack in ['general', 'board', 'mains', 'advanced']
+            && request.resource.data.chapterId is string
+            && request.resource.data.chapterId.size() > 0
+            && request.resource.data.chapterId.size() <= 140
+            && request.resource.data.chapterName is string
+            && request.resource.data.chapterName.size() > 0
+            && request.resource.data.chapterName.size() <= 120
+            && request.resource.data.status in ['not-started', 'running', 'paused', 'finished']
+            && request.resource.data.elapsedMs is number
+            && request.resource.data.elapsedMs >= 0;
+        }
+
+        allow read: if signedIn();
+        allow create, update: if isOwner(userId)
+          && validTaskSummary();
+        allow delete: if isOwner(userId);
       }
     }
 

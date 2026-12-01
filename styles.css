@@ -415,9 +415,13 @@ button {
 
 .filter-row {
   display: grid;
-  grid-template-columns: minmax(180px, 0.9fr) minmax(180px, 0.9fr) minmax(210px, 1.2fr);
+  grid-template-columns: repeat(2, minmax(155px, 0.9fr)) minmax(155px, 0.9fr) minmax(210px, 1.2fr);
   gap: 12px;
   margin: 18px 0;
+}
+
+.tracker-view-status {
+  margin: -7px 0 14px;
   padding: 15px;
   border: 1px solid var(--line);
   border-radius: 12px;

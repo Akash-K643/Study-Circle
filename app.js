@@ -830,7 +830,7 @@ resetButton.addEventListener("click", () => {
     showNotice("The task log is already empty.");
     return;
   }
-  if (!window.confirm("Reset the table? This permanently clears all tasks and timer events saved for this account. Export a CSV first if you want a backup.")) {
+  if (!window.confirm("Reset the Study Ledger table? This permanently clears all tasks and timer events saved for this account. Chapter checkmarks will not change. Export a CSV first if you want a backup.")) {
     return;
   }
   try {

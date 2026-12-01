@@ -14,6 +14,8 @@ const appShell = $("#app-shell");
 const trackSelect = $("#track-select");
 const subjectSelect = $("#subject-select");
 const chapterSearch = $("#chapter-search");
+const trackerOwnerSelect = $("#tracker-owner-select");
+const trackerViewStatus = $("#tracker-view-status");
 const ledgerExamSelect = $("#task-exam");
 const ledgerSubjectSelect = $("#task-subject");
 const ledgerSubjectCustomInput = $("#task-subject-custom");
@@ -37,11 +39,15 @@ let pendingLedgerUser = null;
 let currentTrack = "board";
 let currentSubject = "Physics";
 let ledgerTasks = Array.isArray(window.studyLedgerTasks) ? window.studyLedgerTasks : [];
+let trackerTasks = ledgerTasks;
 let ledgerSubjects = Array.isArray(window.studyLedgerSubjects) ? window.studyLedgerSubjects : [];
+let selectedTrackerUserId = null;
+let viewedTrackerProgress = Object.fromEntries(TRACKS.map(({ id }) => [id, {}]));
 let activeChat = { type: "all" };
 let unsubscribeChat = null;
 let unsubscribeUsers = null;
 let unsubscribeProgress = [];
+let unsubscribeViewedTracker = [];
 let progress = Object.fromEntries(TRACKS.map(({ id }) => [id, readLocalProgress(id, "guest")]));
 let members = [];
 let noticeTimer;
@@ -78,7 +84,7 @@ function readLocalProgress(track, userId) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("Saved chapter progress has an invalid format.");
     }
-    return parsed;
+    return sanitizeProgressItems(parsed);
   } catch (error) {
     showNotice(`Could not read saved chapter progress: ${error.message}`, "error");
     return {};
@@ -106,10 +112,26 @@ function completedCount() {
 }
 
 function currentTrackCompletedCount() {
-  return Object.values(progress[currentTrack] || {}).reduce(
+  return Object.values(currentTrackerProgress()[currentTrack] || {}).reduce(
     (total, checks) => total + Object.values(checks).filter(Boolean).length,
     0,
   );
+}
+
+function currentTrackerProgress() {
+  return selectedTrackerUserId === currentUser?.uid ? progress : viewedTrackerProgress;
+}
+
+function sanitizeProgressItems(items) {
+  if (!items || typeof items !== "object" || Array.isArray(items)) return {};
+  const sanitized = Object.create(null);
+  for (const [chapter, checks] of Object.entries(items)) {
+    if (!checks || typeof checks !== "object" || Array.isArray(checks)) continue;
+    sanitized[chapter] = Object.fromEntries(
+      Object.entries(checks).map(([category, checked]) => [category, checked === true]),
+    );
+  }
+  return sanitized;
 }
 
 function updateStudyProgressLabel() {
@@ -227,6 +249,9 @@ function updateLedgerChapterOptions() {
 }
 
 function taskStatus(task) {
+  if (["not-started", "running", "paused", "finished"].includes(task.status)) {
+    return task.status;
+  }
   const lastEvent = task.events[task.events.length - 1];
   if (!lastEvent) return "not-started";
   if (lastEvent.type === "stop") return "finished";
@@ -235,6 +260,7 @@ function taskStatus(task) {
 }
 
 function taskElapsed(task, now = Date.now()) {
+  if (Number.isFinite(task.elapsedMs)) return task.elapsedMs;
   let total = 0;
   let activeSince = null;
   for (const event of task.events) {
@@ -260,6 +286,161 @@ function matchesChapterTask(task, chapter) {
   if (task.subject !== currentSubject || task.chapterName !== chapter.name) return false;
   return task.examTrack === "general"
     || (task.examTrack === currentTrack && (task.chapterId === chapter.id || chapter.custom));
+}
+
+function isViewingOwnTracker() {
+  return Boolean(currentUser) && selectedTrackerUserId === currentUser.uid;
+}
+
+function trackerOwnerName(userId = selectedTrackerUserId) {
+  if (userId === currentUser?.uid) return currentUser.displayName || currentUser.email || "My tracker";
+  return members.find((member) => member.uid === userId)?.displayName || "Classmate";
+}
+
+function renderTrackerOwnerOptions() {
+  if (!currentUser) return;
+  const selected = selectedTrackerUserId || currentUser.uid;
+  const owners = [
+    { uid: currentUser.uid, displayName: "My tracker" },
+    ...members.filter((member) => member.uid !== currentUser.uid),
+  ];
+  trackerOwnerSelect.replaceChildren(...owners.map((owner) => {
+    const option = document.createElement("option");
+    option.value = owner.uid;
+    option.textContent = owner.displayName || "Classmate";
+    return option;
+  }));
+  selectedTrackerUserId = owners.some((owner) => owner.uid === selected) ? selected : currentUser.uid;
+  trackerOwnerSelect.value = selectedTrackerUserId;
+  if (selectedTrackerUserId !== selected) showTrackerOwner(selectedTrackerUserId);
+  else updateTrackerOwnerStatus();
+}
+
+function updateTrackerOwnerStatus() {
+  if (isViewingOwnTracker()) {
+    trackerViewStatus.hidden = true;
+    trackerViewStatus.textContent = "";
+    return;
+  }
+  trackerViewStatus.hidden = false;
+  trackerViewStatus.textContent = `Viewing ${trackerOwnerName()}'s tracker · read-only`;
+}
+
+function stopViewedTrackerSubscriptions() {
+  for (const unsubscribe of unsubscribeViewedTracker) unsubscribe();
+  unsubscribeViewedTracker = [];
+}
+
+function sanitizeSharedTrackerTasks(tasks) {
+  if (!Array.isArray(tasks)) return [];
+  return tasks.filter((task) =>
+    task
+    && typeof task.id === "string"
+    && typeof task.name === "string"
+    && typeof task.subject === "string"
+    && typeof task.chapterId === "string"
+    && typeof task.chapterName === "string"
+    && ["general", "board", "mains", "advanced"].includes(task.examTrack)
+    && ["not-started", "running", "paused", "finished"].includes(task.status)
+    && Number.isFinite(task.elapsedMs)
+    && task.elapsedMs >= 0);
+}
+
+function sharedTrackerTask(task) {
+  return {
+    id: task.id,
+    name: task.name,
+    subject: task.subject,
+    examTrack: task.examTrack,
+    chapterId: task.chapterId,
+    chapterName: task.chapterName,
+    status: taskStatus(task),
+    elapsedMs: taskElapsed(task),
+  };
+}
+
+function sameSharedTrackerTask(left, right) {
+  return Object.keys(right).length === Object.keys(left).length
+    && Object.keys(right).every((key) => left[key] === right[key]);
+}
+
+async function syncSharedTrackerTasks(userId, tasks) {
+  const collection = firebase.collection(firebase.db, "users", userId, "sharedTracker");
+  const snapshot = await firebase.getDocs(collection);
+  const existing = new Map(snapshot.docs.map((entry) => [entry.id, entry]));
+  const desired = new Map(tasks
+    .filter((task) => task.examTrack && task.chapterId && task.chapterName)
+    .map(sharedTrackerTask)
+    .map((task) => [encodeURIComponent(task.id), task]));
+  const operations = [];
+
+  for (const [documentId, entry] of existing) {
+    if (!desired.has(documentId)) operations.push({ type: "delete", reference: entry.ref });
+  }
+  for (const [documentId, task] of desired) {
+    const current = existing.get(documentId);
+    if (!current || !sameSharedTrackerTask(current.data(), task)) {
+      operations.push({
+        type: "set",
+        reference: firebase.doc(collection, documentId),
+        data: task,
+      });
+    }
+  }
+
+  for (let index = 0; index < operations.length; index += 450) {
+    const batch = firebase.writeBatch(firebase.db);
+    for (const operation of operations.slice(index, index + 450)) {
+      if (operation.type === "delete") batch.delete(operation.reference);
+      else batch.set(operation.reference, operation.data);
+    }
+    await batch.commit();
+  }
+}
+
+function showTrackerOwner(userId) {
+  if (!currentUser || !firebase) return;
+  selectedTrackerUserId = userId;
+  trackerOwnerSelect.value = userId;
+  stopViewedTrackerSubscriptions();
+  if (isViewingOwnTracker()) {
+    trackerTasks = ledgerTasks;
+    updateTrackerOwnerStatus();
+    renderChapters();
+    return;
+  }
+
+  const activeUserId = currentUser.uid;
+  viewedTrackerProgress = Object.fromEntries(TRACKS.map(({ id }) => [id, {}]));
+  trackerTasks = [];
+  updateTrackerOwnerStatus();
+  renderChapters();
+  const { doc, onSnapshot } = firebase;
+  for (const { id: track } of TRACKS) {
+    const unsubscribe = onSnapshot(
+      doc(firebase.db, "users", userId, "progress", track),
+      (snapshot) => {
+        if (currentUser?.uid !== activeUserId || selectedTrackerUserId !== userId) return;
+        const items = snapshot.exists() ? snapshot.data().items : {};
+        viewedTrackerProgress[track] = sanitizeProgressItems(items);
+        if (track === currentTrack) renderChapters();
+        updateStudyProgressLabel();
+      },
+      (error) => showNotice(`Could not load ${trackerOwnerName(userId)}'s ${track} tracker: ${error.message}`, "error"),
+    );
+    unsubscribeViewedTracker.push(unsubscribe);
+  }
+
+  const unsubscribeTasks = onSnapshot(
+    firebase.collection(firebase.db, "users", userId, "sharedTracker"),
+    (snapshot) => {
+      if (currentUser?.uid !== activeUserId || selectedTrackerUserId !== userId) return;
+      trackerTasks = sanitizeSharedTrackerTasks(snapshot.docs.map((entry) => entry.data()));
+      renderChapters();
+    },
+    (error) => showNotice(`Could not load ${trackerOwnerName(userId)}'s linked Ledger tasks: ${error.message}`, "error"),
+  );
+  unsubscribeViewedTracker.push(unsubscribeTasks);
 }
 
 function dispatchLedgerCommand(action, taskId) {
@@ -292,7 +473,7 @@ function addChapterTaskButton(chapter) {
 }
 
 function renderChapterTasks(chapter) {
-  const linkedTasks = ledgerTasks.filter((task) => matchesChapterTask(task, chapter));
+  const linkedTasks = trackerTasks.filter((task) => matchesChapterTask(task, chapter));
   const section = document.createElement("section");
   section.className = "chapter-study-tasks";
   const heading = document.createElement("h4");
@@ -323,6 +504,11 @@ function renderChapterTasks(chapter) {
     meta.append(status, duration);
     copy.append(name, meta);
     card.append(copy);
+
+    if (!isViewingOwnTracker()) {
+      section.append(card);
+      continue;
+    }
 
     const actions = document.createElement("div");
     actions.className = "chapter-task-actions";
@@ -359,7 +545,7 @@ function renderChapterTasks(chapter) {
     section.append(card);
   }
 
-  section.append(addChapterTaskButton(chapter));
+  if (isViewingOwnTracker()) section.append(addChapterTaskButton(chapter));
   return section;
 }
 
@@ -368,7 +554,7 @@ function renderChapters() {
   const search = chapterSearch.value.trim().toLocaleLowerCase();
   const chapters = [...chaptersFor(currentTrack, currentSubject)];
   const chapterNames = new Set(chapters.map((chapter) => chapter.name.toLocaleLowerCase()));
-  for (const task of ledgerTasks) {
+  for (const task of trackerTasks) {
     if (!matchesChapterTask(task, { id: task.chapterId, name: task.chapterName })) continue;
     const key = task.chapterName.toLocaleLowerCase();
     if (chapterNames.has(key)) continue;
@@ -388,7 +574,7 @@ function renderChapters() {
   if (visibleChapters.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty-copy";
-    empty.textContent = ledgerTasks.some((task) => task.examTrack === "general")
+    empty.textContent = trackerTasks.some((task) => task.examTrack === "general")
       ? "No chapters match. Add a task in Study Ledger to create a General chapter."
       : "No chapters match that search.";
     syllabusList.append(empty);
@@ -424,7 +610,8 @@ function renderChapters() {
       label.className = "chapter-check";
       const input = document.createElement("input");
       input.type = "checkbox";
-      input.checked = Boolean(progress[currentTrack]?.[item.id]?.[category]);
+      input.checked = Boolean(currentTrackerProgress()[currentTrack]?.[item.id]?.[category]);
+      input.disabled = !isViewingOwnTracker();
       input.dataset.track = currentTrack;
       input.dataset.chapter = item.id;
       input.dataset.category = category;
@@ -712,6 +899,7 @@ function watchMembers() {
       if (currentUser?.uid !== userId) return;
       members = snapshot.docs.map((entry) => ({ uid: entry.id, ...entry.data() }));
       renderMembers();
+      renderTrackerOwnerOptions();
       updateDashboard();
     },
     (error) => showNotice(`Could not load the member list: ${error.message}`, "error"),
@@ -733,14 +921,14 @@ function startProgressSync() {
       if (currentUser?.uid !== userId) return;
       const cached = progress[track];
       if (snapshot.exists()) {
-        const remote = snapshot.data().items || {};
+        const remote = sanitizeProgressItems(snapshot.data().items);
         progress[track] = remote;
         saveLocalProgress(track);
       } else if (Object.keys(cached).length > 0) {
         firebase.setDoc(reference, { items: cached, updatedAt: firebase.serverTimestamp() })
           .catch((error) => showNotice(`Could not sync saved progress: ${error.message}`, "error"));
       }
-      if (track === currentTrack) renderChapters();
+      if (track === currentTrack && isViewingOwnTracker()) renderChapters();
       updateDashboard();
     }, (error) => showNotice(`Could not sync ${track} progress: ${error.message}`, "error"));
     unsubscribeProgress.push(unsubscribe);
@@ -762,7 +950,7 @@ async function saveRemoteProgress(track) {
 
 function onProgressChange(event) {
   const input = event.target;
-  if (!(input instanceof HTMLInputElement) || input.type !== "checkbox") return;
+  if (!(input instanceof HTMLInputElement) || input.type !== "checkbox" || !isViewingOwnTracker()) return;
   const { track, chapter, category } = input.dataset;
   if (!track || !chapter || !category) return;
   if (!progress[track][chapter]) progress[track][chapter] = {};
@@ -785,6 +973,7 @@ async function onAuthChange(user) {
   updateAuthShell(user);
   const previousUser = currentUser;
   currentUser = user;
+  stopViewedTrackerSubscriptions();
   clearChatSubscription();
   stopProgressSync();
   if (unsubscribeUsers) unsubscribeUsers();
@@ -794,6 +983,10 @@ async function onAuthChange(user) {
   allChatButton.classList.add("is-selected");
   updateActiveChatHeader("All Chat", "Class 12 · JEE study group", { displayName: "#" });
   if (!user) {
+    selectedTrackerUserId = null;
+    trackerTasks = [];
+    trackerViewStatus.hidden = true;
+    trackerOwnerSelect.replaceChildren();
     accountName.textContent = firebase ? "Not signed in" : "Local preview";
     signInButton.hidden = !firebase;
     signOutButton.hidden = true;
@@ -811,6 +1004,11 @@ async function onAuthChange(user) {
     return;
   }
 
+  selectedTrackerUserId = user.uid;
+  trackerTasks = ledgerTasks;
+  viewedTrackerProgress = Object.fromEntries(TRACKS.map(({ id }) => [id, {}]));
+  trackerOwnerSelect.replaceChildren();
+  updateTrackerOwnerStatus();
   accountName.textContent = user.displayName || user.email || "Signed in";
   signInButton.hidden = true;
   signOutButton.hidden = false;
@@ -832,6 +1030,7 @@ async function onAuthChange(user) {
       cloudData: ledgerSnapshot.exists() ? ledgerSnapshot.data() : null,
     });
     startProgressSync();
+    renderTrackerOwnerOptions();
     watchMembers();
     renderChapters();
     updateDashboard();
@@ -918,15 +1117,21 @@ window.addEventListener("study-ledger-change", (event) => {
   const { uid, tasks, subjects } = event.detail || {};
   ledgerTasks = Array.isArray(tasks) ? tasks : [];
   ledgerSubjects = Array.isArray(subjects) ? subjects : [];
+  if (isViewingOwnTracker()) trackerTasks = ledgerTasks;
   updateLedgerSubjectOptions();
   renderChapters();
   if (!firebase || !currentUser || uid !== currentUser.uid) return;
   const userId = currentUser.uid;
-  const ledgerData = { tasks, subjects, updatedAt: firebase.serverTimestamp() };
+  const taskRecords = Array.isArray(tasks) ? tasks : [];
+  const subjectRecords = Array.isArray(subjects) ? subjects : [];
+  const ledgerData = { tasks: taskRecords, subjects: subjectRecords, updatedAt: firebase.serverTimestamp() };
   ledgerSaveQueue = ledgerSaveQueue
-    .then(() => firebase.setDoc(firebase.doc(firebase.db, "users", userId, "ledger", "data"), ledgerData))
+    .then(async () => {
+      await firebase.setDoc(firebase.doc(firebase.db, "users", userId, "ledger", "data"), ledgerData);
+      await syncSharedTrackerTasks(userId, taskRecords);
+    })
     .catch((error) => {
-      showNotice(`Study Ledger sync failed: ${error.message}`, "error");
+      showNotice(`Study Ledger or shared tracker sync failed: ${error.message}`, "error");
     });
 });
 
@@ -948,6 +1153,9 @@ trackSelect.addEventListener("change", () => {
   currentTrack = trackSelect.value;
   renderSubjectOptions();
   updateStudyProgressLabel();
+});
+trackerOwnerSelect.addEventListener("change", () => {
+  showTrackerOwner(trackerOwnerSelect.value);
 });
 ledgerExamSelect.addEventListener("change", updateLedgerSubjectOptions);
 ledgerSubjectSelect.addEventListener("change", () => {
