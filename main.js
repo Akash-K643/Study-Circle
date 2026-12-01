@@ -55,6 +55,10 @@ let memberListError = "";
 let noticeTimer;
 let ledgerSaveQueue = Promise.resolve();
 
+function updateSendButtonState() {
+  sendButton.disabled = !currentUser || !firebase || !messageInput.value.trim();
+}
+
 function showStatus(message, kind = "") {
   authStatus.textContent = message;
   authStatus.dataset.kind = kind;
@@ -888,7 +892,7 @@ async function sendMessage(event) {
   } finally {
     if (currentUser?.uid === senderId) {
       messageInput.disabled = false;
-      sendButton.disabled = false;
+      updateSendButtonState();
       messageInput.focus();
     }
   }
@@ -1007,7 +1011,7 @@ async function onAuthChange(user) {
     signInButton.hidden = !firebase;
     signOutButton.hidden = true;
     messageInput.disabled = true;
-    sendButton.disabled = true;
+    updateSendButtonState();
     $("#chat-status").textContent = firebase ? "Sign in to chat with your classmates." : "Firebase setup is needed for chat.";
     if (firebase && previousUser) {
       dispatchLedgerUser({ uid: null });
@@ -1029,7 +1033,7 @@ async function onAuthChange(user) {
   signInButton.hidden = true;
   signOutButton.hidden = false;
   messageInput.disabled = false;
-  sendButton.disabled = false;
+  updateSendButtonState();
   $("#chat-status").textContent = "Choose All Chat or a classmate to message.";
   subscribeToChat();
   watchMembers();
@@ -1195,6 +1199,7 @@ subjectSelect.addEventListener("change", () => {
 chapterSearch.addEventListener("input", renderChapters);
 syllabusList.addEventListener("change", onProgressChange);
 allChatButton.addEventListener("click", selectAllChat);
+messageInput.addEventListener("input", updateSendButtonState);
 messageForm.addEventListener("submit", sendMessage);
 
 renderSubjectOptions();
