@@ -1,0 +1,21 @@
+{
+  "name": "study-circle-study-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 migrations apply study-circle-tokens --local",
+    "db:remote": "wrangler d1 migrations apply study-circle-tokens --remote",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "wrangler": "^4.12.0"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
+  }
+}

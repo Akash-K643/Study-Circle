@@ -1,0 +1,17 @@
+name = "study-circle-study-tools"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "REPLACE_WITH_FIREBASE_PROJECT_ID"
+APP_ORIGIN = "https://REPLACE_WITH_YOUR_SITE_ORIGIN"
+GOOGLE_CLIENT_ID = "REPLACE_WITH_GOOGLE_OAUTH_CLIENT_ID"
+GEMINI_MODEL = "gemini-2.5-flash"
+AI_DAILY_LIMIT = "30"
+AI_GLOBAL_DAILY_LIMIT = "60"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "study-circle-tokens"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
