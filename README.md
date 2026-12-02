@@ -1,11 +1,14 @@
 # Study Circle
 
-A static, mobile-friendly study space for Class 12 Boards, JEE Main and JEE Advanced. Its WhatsApp-inspired chat workspace combines the original Study Ledger timer with chapter checklists, Google sign-in, a class-wide chat, private messages, and an in-app Firebase setup guide.
+A mobile-friendly study space for Class 12 Boards, JEE Main and JEE Advanced. Its original Discord-inspired workspace has dark and light themes, class chat, a chapter tracker, Study Ledger, a private Gemini tutor, and a Google Drive study library.
 
 ## What is included
 
 - **Chapter tracker:** Board chapters for Physics, Chemistry, Mathematics, and Computer Science; JEE chapters for Physics, Chemistry, and Mathematics. JEE chapter cards show the class level and whether the topic is shared by Main and Advanced. Signed-in users can choose their own tracker or view another member's checkmarks and linked task summaries; other members' trackers are read-only.
 - **Chats:** An All Chat for every signed-in member and one-to-one chats. New Google display names appear in the member list automatically.
+- **Private AI tutor:** Gemini answers questions using a Drive folder selected by the signed-in user. AI chat history is private to that user's account and never appears in class chats.
+- **Google Drive library:** Connect a separate study Drive account, browse folders, preview supported files in the website, and open originals in Drive. The **Create exam folders** action sets up/reuses Boards, JEE Main, and JEE Advanced folders with subject subfolders. Nothing is uploaded or saved automatically: users press **Add to Drive** and choose the destination folder for every upload or generated note. New folders and new files are link-accessible by default, matching the requested sharing setup; file sharing can be unchecked before each upload.
+- **Original themed workspace:** All views use an original server/channel-inspired layout with dark and light themes; it does not use Discord branding or copied assets.
 - **Study Ledger:** The existing task timer, pause/resume history, subject summaries, CSV import/export, and reset flow. New tasks can be linked to an exam, subject, and chapter; they appear under that chapter in the tracker, where Start/Resume, Pause, and Finish control the same Ledger task. Exam and chapter links are included in CSV exports, while older CSV exports remain importable. Full Ledger records and timer history are private to each owner and synced to that account's Firestore record. The tracker publishes only linked task name, exam, subject, chapter, timer status, and focused duration to signed-in members. Unlinked tasks, exact dates/times, and event history are not shared. Resetting the Ledger clears its records and linked summaries without changing chapter checkmarks.
 - **Open registration:** Anyone with the site URL and a Google account can sign up. Members can see other signed-in members' display names and profile photos.
 
@@ -34,7 +37,41 @@ GitHub Pages serves only static files. Firebase supplies Authentication and Fire
 
 If sign-in reports `auth/unauthorized-domain`, add the exact host from the browser address bar to **Authorized domains** and try again. If chat or syncing reports `permission-denied`, confirm that Firestore rules were deployed to the same project ID as `firebase-config.js`.
 
-This app deliberately has open registration, not a friend-only allowlist. Firebase rules permit any authenticated Google user who can reach the site to join. Every signed-in member can view the chapter checkmarks and linked task summaries of every other member, so share the URL only with the intended class. Full Study Ledger records remain visible only to their owner. All Chat is readable by signed-in members; private chat history is readable only by its participants. Messages cannot be edited or deleted from this version.
+This app deliberately has open registration, not a friend-only allowlist. Firebase rules permit any authenticated Google user who can reach the site to join. Every signed-in member can view the chapter checkmarks and linked task summaries of every other member, so share the URL only with the intended class. Full Study Ledger records and AI chat history remain visible only to their owner. All Chat is readable by signed-in members; private class chat history is readable only by its participants. Messages cannot be edited or deleted from this version.
+
+## Gemini tutor and Google Drive setup (optional)
+
+The Drive/Gemini features use a separate Cloudflare Worker backend. The static website never contains the Gemini API key, Google OAuth client secret, or Drive refresh token. The Worker validates Firebase sign-in, stores each Drive refresh token encrypted in Cloudflare D1, and removes/revokes it when the user disconnects. Configure the Worker and Google APIs before enabling these features.
+
+1. In Google Cloud Console, enable the **Google Drive API** and create a Web application OAuth client. Add the exact website origin under **Authorized JavaScript origins**. Configure the OAuth consent screen and test users as needed. The app requests Drive read and file-write scopes; Drive read access is sensitive and can require Google verification for public use.
+2. In [Google AI Studio](https://aistudio.google.com/), create a Gemini API key. Check that the selected model and your account/region have a free quota; availability and limits can change.
+3. Create a Cloudflare account and D1 database. From this folder, run:
+
+   ```sh
+   cd worker
+   npm install
+   npx wrangler login
+   npx wrangler d1 create study-circle-tokens
+   ```
+
+   Copy the returned database ID into `worker/wrangler.toml`. Set `FIREBASE_PROJECT_ID`, `APP_ORIGIN` (scheme and host only, no path or trailing slash), and `GOOGLE_CLIENT_ID` there. Set `GEMINI_MODEL` and `AI_DAILY_LIMIT` if needed.
+4. Apply the schema and set the Worker secrets. Generate the encryption key locally with Node; never commit or share its output:
+
+   ```sh
+   npm run db:remote
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   npx wrangler secret put GEMINI_API_KEY
+   npx wrangler secret put TOKEN_ENCRYPTION_KEY
+   npm run deploy
+   ```
+
+   Paste each secret only into the command prompt when requested. Cloudflare's free plan and D1 limits can change. Google may also expire a refresh token or require consent again; disconnect and reconnect if that happens.
+5. In `study-tools-config.js`, set `apiBaseUrl` to the deployed Worker URL and `googleClientId` to the OAuth client ID. These are public identifiers, not secrets. Publish the current `firestore.rules` to Firebase; this includes owner-only rules for AI chat history. Then publish the static site.
+
+The library previews PDFs, images, text files, Google Docs, and Google Sheets as PDF where supported; unsupported formats still have an **Open in Google Drive** link. AI context supports PDFs, PNG/JPEG/WebP images, text/Markdown/CSV, Google Docs, and Google Sheets in the selected folder's immediate contents. A request can use at most six supported files and a 12 MB total PDF/image payload; uploads are limited to 15 MB per file. The Worker defaults to 30 AI questions per user per day; Gemini may enforce lower quotas.
+
+The Google Drive account connection and its file browser are private to the Study Circle account that connected it. New folders and added files are set to **Anyone with the link** by default, so anyone who obtains their links may view them; uncheck the option for an individual file to keep it private. Generated PDFs use browser-side PDF generation rather than ReportLab so the no-billing setup does not require a Python server. The Worker defaults to 30 AI questions per account and 60 across all accounts per day to limit free-tier usage; configure `AI_DAILY_LIMIT` and `AI_GLOBAL_DAILY_LIMIT` in `worker/wrangler.toml` as needed.
 
 ## Publish with GitHub Pages
 

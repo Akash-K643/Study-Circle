@@ -3,11 +3,12 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#04112c">
-    <meta name="description" content="A shared Class 12, JEE Main and JEE Advanced study space with chapter checklists, group chat, private messages and a study timer.">
-    <title>Study Circle — Class chat &amp; study</title>
+    <meta name="theme-color" content="#313338">
+    <meta name="description" content="A private study workspace with class chat, a chapter tracker, Drive notes, and an AI tutor.">
+    <title>Study Circle — Your study space</title>
     <link rel="icon" type="image/png" href="a2ef7af3-2fc7-4570-881e-83c6e9ab514e.png">
     <link rel="stylesheet" href="styles.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="app.js" defer></script>
     <script type="module" src="main.js"></script>
   </head>
@@ -36,6 +37,10 @@
           <span id="account-name" class="account-name">Not signed in</span>
           <span id="auth-status" class="auth-status" role="status" aria-live="polite">Checking sign-in setup…</span>
         </div>
+        <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
+          <span class="theme-icon" aria-hidden="true">☀</span>
+          <span class="theme-label">Light</span>
+        </button>
         <button id="google-signin" class="button button-primary" type="button"><span class="google-mark" aria-hidden="true">G</span> Continue with Google</button>
         <button id="sign-out" class="button button-secondary" type="button" hidden>Sign out</button>
       </div>
@@ -43,11 +48,15 @@
 
     <main class="site-main">
       <nav class="primary-nav" aria-label="Main navigation">
-        <button class="nav-tab is-active" type="button" data-view="chats" aria-current="page"><span aria-hidden="true">◉</span> Chats</button>
-        <button class="nav-tab" type="button" data-view="study" aria-current="false"><span aria-hidden="true">☑</span> Chapter tracker</button>
+        <div class="nav-section-label">STUDY SPACE</div>
         <button class="nav-tab" type="button" data-view="dashboard" aria-current="false"><span aria-hidden="true">▦</span> Overview</button>
+        <button class="nav-tab is-active" type="button" data-view="chats" aria-current="page"><span aria-hidden="true">◉</span> Class chat</button>
+        <button class="nav-tab" type="button" data-view="tutor" aria-current="false"><span aria-hidden="true">✦</span> AI tutor</button>
+        <button class="nav-tab" type="button" data-view="library" aria-current="false"><span aria-hidden="true">▤</span> Drive library</button>
+        <div class="nav-section-label nav-section-spaced">YOUR TOOLS</div>
+        <button class="nav-tab" type="button" data-view="study" aria-current="false"><span aria-hidden="true">☑</span> Chapter tracker</button>
         <button class="nav-tab" type="button" data-view="ledger" aria-current="false"><span aria-hidden="true">◷</span> Study Ledger</button>
-        <button class="nav-tab setup-tab" type="button" data-view="setup" aria-current="false"><span aria-hidden="true">⚙</span> Firebase setup</button>
+        <button class="nav-tab setup-tab" type="button" data-view="setup" aria-current="false"><span aria-hidden="true">⚙</span> Setup</button>
       </nav>
 
       <section id="dashboard-view" class="app-view" hidden>
@@ -153,9 +162,83 @@
         </div>
       </section>
 
+      <section id="tutor-view" class="app-view" hidden>
+        <div class="view-heading">
+          <div>
+            <p class="eyebrow">YOUR PRIVATE STUDY PARTNER</p>
+            <h1>AI tutor</h1>
+            <p class="muted-copy">Ask Gemini about the notes in a Drive folder you choose. This conversation is private to your account.</p>
+          </div>
+          <span class="privacy-badge"><span aria-hidden="true">●</span> Private chat</span>
+        </div>
+        <div class="tutor-layout">
+          <section class="panel tutor-panel" aria-label="Private AI conversation">
+            <div class="tutor-toolbar">
+              <label for="ai-context-folder">Answer from Drive folder</label>
+              <div class="tutor-folder-controls">
+                <select id="ai-context-folder" aria-label="Select a Drive folder for AI context" disabled>
+                  <option value="">Connect Drive to choose a folder</option>
+                </select>
+                <button id="ai-refresh-folders" class="button button-secondary" type="button" disabled>Refresh</button>
+              </div>
+              <p id="ai-status" class="muted-copy" role="status" aria-live="polite">Connect your Drive account in the Drive library to use your notes as context.</p>
+            </div>
+            <div id="ai-chat-messages" class="ai-chat-messages" aria-live="polite">
+              <div class="ai-welcome">
+                <span class="ai-sparkle" aria-hidden="true">✦</span>
+                <h2>What are you working on?</h2>
+                <p>Choose a Drive folder above, then ask for explanations, summaries, or practice questions.</p>
+              </div>
+            </div>
+            <form id="ai-question-form" class="ai-question-form">
+              <label class="sr-only" for="ai-question">Ask a study question</label>
+              <textarea id="ai-question" rows="2" maxlength="8000" placeholder="Ask a question about your notes…" disabled></textarea>
+              <div class="ai-composer-footer">
+                <span>Only you can see this chat</span>
+                <button id="ai-ask-button" class="button button-primary" type="submit" disabled><span aria-hidden="true">✦</span> Ask Gemini</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section id="library-view" class="app-view" hidden>
+        <div class="view-heading">
+          <div>
+            <p class="eyebrow">YOUR NOTES, IN ONE PLACE</p>
+            <h1>Drive library</h1>
+            <p class="muted-copy">Browse and preview files from your separate study Drive account.</p>
+          </div>
+          <div class="library-heading-actions">
+            <button id="drive-connect" class="button button-primary" type="button">Connect study Drive</button>
+            <button id="drive-disconnect" class="button button-secondary" type="button" hidden>Disconnect</button>
+          </div>
+        </div>
+        <section class="panel drive-panel" aria-label="Google Drive files">
+          <div class="drive-toolbar">
+            <div class="drive-account-line">
+              <span class="drive-status-dot" aria-hidden="true"></span>
+              <span id="drive-status" role="status" aria-live="polite">Drive is not connected.</span>
+            </div>
+            <div class="drive-actions">
+              <button id="drive-refresh" class="button button-secondary" type="button" disabled>Refresh</button>
+              <button id="drive-organize" class="button button-secondary" type="button" disabled>Create exam folders</button>
+              <button id="drive-create-folder" class="button button-secondary" type="button" disabled>New folder</button>
+              <button id="drive-add-files" class="button button-primary" type="button" disabled>Add to Drive</button>
+              <input id="drive-file-input" type="file" multiple hidden>
+            </div>
+          </div>
+          <div class="drive-breadcrumbs" id="drive-breadcrumbs" aria-label="Drive folder path"></div>
+          <p id="drive-warning" class="drive-warning">New folders and files are shared with anyone who has the link by default. Do not store sensitive files here; items may inherit sharing from their folder.</p>
+          <div id="drive-file-list" class="drive-file-list" aria-live="polite">
+            <div class="drive-empty-state">Connect your study Drive to browse your notes.</div>
+          </div>
+        </section>
+      </section>
+
       <section id="setup-view" class="app-view setup-view" hidden>
         <div class="setup-heading">
-          <div><p class="eyebrow">ONE-TIME SETUP</p><h1>Connect Firebase &amp; Google sign-in</h1><p>Follow these steps in your own Firebase account. Your web config is public app configuration; never put a service-account key in this website.</p></div>
+          <div><p class="eyebrow">ONE-TIME SETUP</p><h1>Connect your study tools</h1><p>Set up Firebase for the class workspace, then configure the secure backend for your private Gemini tutor and separate Google Drive account.</p></div>
           <a class="button button-primary setup-console-link" href="https://console.firebase.google.com/" target="_blank" rel="noreferrer">Open Firebase Console <span aria-hidden="true">↗</span></a>
         </div>
         <ol class="setup-steps">
@@ -167,6 +250,17 @@
         </ol>
         <div class="setup-note"><strong>Keep the class private:</strong> registration is open, so anyone with the website link and a Google account can join. Share the link only with classmates. The Firestore rules keep private chats and study records restricted to their owners/participants.</div>
         <p class="setup-help">Need a hand? Once you have the Firebase web app config, you can paste the values into <code>firebase-config.js</code>. Do not share passwords, private keys, or service-account JSON.</p>
+        <section class="setup-tools-guide" aria-labelledby="study-tools-setup-title">
+          <p class="eyebrow">PRIVATE AI + GOOGLE DRIVE</p>
+          <h2 id="study-tools-setup-title">Configure the secure study tools backend</h2>
+          <ol class="setup-steps">
+            <li><span class="setup-step-number">1</span><div><h3>Set up Google OAuth and Drive API</h3><p>Enable the Google Drive API in your Google Cloud project, configure the OAuth consent screen, and create a Web application OAuth client. Add the website origin as an authorized JavaScript origin. Drive read access is a sensitive scope and may require Google verification before general public use.</p></div></li>
+            <li><span class="setup-step-number">2</span><div><h3>Deploy the Cloudflare Worker and D1 database</h3><p>Open <code>worker</code>, install its dependencies, create a Cloudflare D1 database, then set the D1 ID, Firebase project ID, Google OAuth client ID, and exact website origin in <code>worker/wrangler.toml</code>. Apply the migration and deploy the Worker.</p></div></li>
+            <li><span class="setup-step-number">3</span><div><h3>Keep secrets on the server</h3><p>Set <code>GOOGLE_CLIENT_SECRET</code>, <code>GEMINI_API_KEY</code>, and a random 32-byte base64 <code>TOKEN_ENCRYPTION_KEY</code> as Worker secrets. Never paste these values into this website, <code>study-tools-config.js</code>, source control, or chat.</p></div></li>
+            <li><span class="setup-step-number">4</span><div><h3>Connect the website</h3><p>Set the public Worker URL and OAuth client ID in <code>study-tools-config.js</code>, publish the updated Firestore rules, and reload the site. Sign in with your Study Circle account, then connect the separate Google account that owns your study Drive.</p></div></li>
+          </ol>
+          <div class="setup-note"><strong>Free-tier and sharing caveat:</strong> Cloudflare and Gemini quotas can change, and Google may require OAuth verification or renewed consent. This app keeps credentials server-side and will not expose an API key. New folders and, by default, added files are shared as “anyone with the link”; anyone who obtains a link can view them. Uncheck link sharing for an individual file if it should stay private.</div>
+        </section>
       </section>
 
       <section id="ledger-view" class="app-view" hidden>
@@ -178,10 +272,6 @@
             </a>
             <div class="topbar-actions">
               <span class="local-note"><span class="status-dot"></span> Saved in this browser</span>
-              <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode">
-                <span class="theme-icon" aria-hidden="true">☀</span>
-                <span class="theme-label">Light</span>
-              </button>
             </div>
           </header>
           <section class="hero" aria-labelledby="page-title">
@@ -260,9 +350,39 @@
           </footer>
         </div>
       </section>
+      <dialog id="drive-destination-dialog" class="study-dialog" aria-labelledby="drive-destination-title">
+        <form id="drive-destination-form">
+          <div class="dialog-heading">
+            <div><p class="eyebrow">GOOGLE DRIVE</p><h2 id="drive-destination-title">Choose a destination</h2></div>
+            <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+          </div>
+          <label for="drive-destination-select">Save in folder</label>
+          <select id="drive-destination-select" required></select>
+          <label class="share-link-option">
+            <input id="drive-link-sharing" type="checkbox" checked>
+            <span>Allow anyone with the link to view this item</span>
+          </label>
+          <p class="share-link-hint">Link access may also be inherited from the destination folder.</p>
+          <p id="drive-destination-name" class="muted-copy"></p>
+          <div class="dialog-actions">
+            <button class="button button-secondary" type="button" data-close-dialog>Cancel</button>
+            <button id="drive-destination-confirm" class="button button-primary" type="submit">Add to Drive</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="drive-preview-dialog" class="study-dialog preview-dialog" aria-labelledby="drive-preview-title">
+        <div class="dialog-heading">
+          <h2 id="drive-preview-title">File preview</h2>
+          <div class="dialog-actions">
+            <a id="drive-preview-open" class="button button-secondary" href="#" target="_blank" rel="noreferrer">Open in Drive</a>
+            <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+          </div>
+        </div>
+        <div id="drive-preview-content" class="drive-preview-content"></div>
+      </dialog>
       <div id="app-notice" class="app-notice" role="status" aria-live="polite" hidden></div>
     </main>
-    <footer class="site-footer">Study Circle · Chapter progress is personal; chats are visible to their participants.</footer>
+    <footer class="site-footer">Study Circle · AI chat and Drive library are private to your account.</footer>
     </div>
   </body>
 </html>

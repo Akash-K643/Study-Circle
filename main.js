@@ -1,5 +1,7 @@
 import { firebaseConfig } from "./firebase-config.js";
 import { chaptersFor, SUBJECTS, TRACKS } from "./syllabus.js";
+import { studyToolsConfig } from "./study-tools-config.js";
+import { mountStudyTools } from "./study-tools.js";
 
 const $ = (selector) => document.querySelector(selector);
 const authStatus = $("#auth-status");
@@ -81,6 +83,13 @@ function showNotice(message, kind = "") {
     appNotice.hidden = true;
   }, 6000);
 }
+
+const studyTools = mountStudyTools({
+  getFirebase: () => firebase,
+  getCurrentUser: () => currentUser,
+  showNotice,
+  config: studyToolsConfig,
+});
 
 function readLocalProgress(track, userId) {
   try {
@@ -658,6 +667,7 @@ function openView(name) {
   if (name === "chats" && currentUser && firebase && !unsubscribeChat) {
     subscribeToChat();
   }
+  studyTools.openView(name);
 }
 
 function appendAvatar(container, user, fallback = "•") {
@@ -992,6 +1002,7 @@ async function onAuthChange(user) {
   updateAuthShell(user);
   const previousUser = currentUser;
   currentUser = user;
+  await studyTools.onAuthChange(user);
   stopViewedTrackerSubscriptions();
   clearChatSubscription();
   stopProgressSync();

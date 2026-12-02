@@ -67,7 +67,7 @@ function applyTheme(theme) {
   themeToggle.title = isDark ? "Switch to light mode" : "Switch to dark mode";
   themeIcon.textContent = isDark ? "☀" : "☾";
   themeLabel.textContent = isDark ? "Light" : "Dark";
-  themeMeta.setAttribute("content", isDark ? "#04112c" : "#f4f6f3");
+  themeMeta.setAttribute("content", isDark ? "#313338" : "#f2f3f5");
 }
 
 let savedTheme = "dark";

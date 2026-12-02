@@ -68,6 +68,26 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && recordId == 'data';
       }
 
+      match /aiChats/{messageId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasOnly([
+            'role', 'content', 'sourceFiles', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'role', 'content', 'sourceFiles', 'createdAt'
+          ])
+          && request.resource.data.role in ['user', 'assistant']
+          && request.resource.data.content is string
+          && request.resource.data.content.size() > 0
+          && request.resource.data.content.size() <= 24000
+          && request.resource.data.sourceFiles is list
+          && request.resource.data.sourceFiles.size() <= 6
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
       match /sharedTracker/{taskId} {
         function validTaskSummary() {
           return request.resource.data.keys().hasOnly([
